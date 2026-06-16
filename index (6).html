@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FileForge — Konversi & Kompresi File</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- CDN Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- FFmpeg WASM via unpkg -->
+  <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.12.6/dist/umd/ffmpeg.js"></script>
+  <script src="https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+</head>
+<body>
+
+<!-- Warning Banner -->
+<div id="processingWarning" class="processing-warning hidden">
+  <span class="warning-icon">⚠️</span>
+  <span>Proses sedang berjalan — <strong>Jangan tutup atau refresh tab ini!</strong> File diproses di memori browser Anda.</span>
+  <button onclick="document.getElementById('processingWarning').classList.add('hidden')" class="warning-close">✕</button>
+</div>
+
+<!-- Header -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="32" height="32" rx="8" fill="url(#logoGrad)"/>
+          <path d="M8 10h10l4 4v8H8V10z" fill="white" opacity="0.9"/>
+          <path d="M18 10l4 4h-4V10z" fill="white" opacity="0.5"/>
+          <path d="M11 17h10M11 20h6" stroke="#0A0F1E" stroke-width="1.5" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="logoGrad" x1="0" y1="0" x2="32" y2="32">
+              <stop offset="0%" stop-color="#00D4FF"/>
+              <stop offset="100%" stop-color="#7C3AED"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div class="logo-text">
+        <span class="logo-name">FileForge</span>
+        <span class="logo-tagline">100% Client-Side • No Upload</span>
+      </div>
+    </div>
+    <div class="header-badge">
+      <span class="badge-dot"></span>
+      <span>Berjalan di Browser Anda</span>
+    </div>
+  </div>
+</header>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+    <canvas id="heroCanvas"></canvas>
+  </div>
+  <div class="hero-content">
+    <div class="hero-badge">🔒 File Anda tidak pernah meninggalkan perangkat</div>
+    <h1 class="hero-title">Konversi & Kompres<br/><span class="gradient-text">Tanpa Server</span></h1>
+    <p class="hero-desc">Foto, Video, Audio, & Dokumen — diproses langsung di browser dengan teknologi WebAssembly. Privasi 100% terjamin.</p>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">15+</span><span class="stat-label">Format Didukung</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><span class="stat-num">0</span><span class="stat-label">Upload ke Server</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><span class="stat-num">100%</span><span class="stat-label">Privasi</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- Main App -->
+<main class="app-container">
+
+  <!-- Category Nav -->
+  <nav class="category-nav">
+    <button class="cat-btn active" data-cat="image" onclick="switchCategory('image', this)">
+      <span class="cat-icon">🖼️</span>
+      <span class="cat-label">Foto / Gambar</span>
+      <span class="cat-formats">JPG PNG WEBP GIF BMP HEIC</span>
+    </button>
+    <button class="cat-btn" data-cat="audio" onclick="switchCategory('audio', this)">
+      <span class="cat-icon">🎵</span>
+      <span class="cat-label">Audio</span>
+      <span class="cat-formats">MP3 WAV AAC OGG</span>
+    </button>
+    <button class="cat-btn" data-cat="video" onclick="switchCategory('video', this)">
+      <span class="cat-icon">🎬</span>
+      <span class="cat-label">Video</span>
+      <span class="cat-formats">MP4 WEBM MOV AVI</span>
+    </button>
+    <button class="cat-btn" data-cat="document" onclick="switchCategory('document', this)">
+      <span class="cat-icon">📄</span>
+      <span class="cat-label">Dokumen</span>
+      <span class="cat-formats">TXT CSV PDF DOCX</span>
+    </button>
+  </nav>
+
+  <!-- Tool Panel -->
+  <div class="tool-panel">
+
+    <!-- Drop Zone -->
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-inner" id="dropzoneInner">
+        <div class="drop-icon-wrap">
+          <div class="drop-icon">
+            <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+              <path d="M24 4L24 32" stroke="url(#dg)" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M14 22L24 32L34 22" stroke="url(#dg)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M8 36v4a2 2 0 002 2h28a2 2 0 002-2v-4" stroke="url(#dg)" stroke-width="2.5" stroke-linecap="round"/>
+              <defs>
+                <linearGradient id="dg" x1="8" y1="4" x2="40" y2="42" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#00D4FF"/>
+                  <stop offset="1" stop-color="#7C3AED"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+        </div>
+        <p class="drop-title">Seret & Lepas file di sini</p>
+        <p class="drop-subtitle" id="dropSubtitle">atau klik untuk memilih file • JPG, PNG, WEBP, GIF, BMP, HEIC</p>
+        <button class="btn-pick" onclick="document.getElementById('fileInput').click()">Pilih File</button>
+        <input type="file" id="fileInput" hidden multiple accept="image/*,.heic,.heif" />
+      </div>
+    </div>
+
+    <!-- Settings Panel -->
+    <div class="settings-panel" id="settingsPanel">
+
+      <!-- Output Format -->
+      <div class="setting-group">
+        <label class="setting-label">Format Output</label>
+        <div class="format-select-wrap">
+          <select class="format-select" id="outputFormat">
+            <!-- populated by JS -->
+          </select>
+          <span class="select-arrow">▾</span>
+        </div>
+      </div>
+
+      <!-- Compression Slider -->
+      <div class="setting-group" id="compressionGroup">
+        <label class="setting-label">
+          Kualitas Kompresi
+          <span class="setting-value" id="compressionValue">80%</span>
+        </label>
+        <div class="slider-track">
+          <input type="range" class="slider" id="compressionSlider" min="1" max="100" value="80" />
+          <div class="slider-fill" id="sliderFill" style="width:80%"></div>
+        </div>
+        <div class="slider-labels"><span>Lebih Kecil</span><span>Kualitas Lebih Tinggi</span></div>
+      </div>
+
+      <!-- Resolution (image/video) -->
+      <div class="setting-group" id="resolutionGroup">
+        <label class="setting-label">Ubah Resolusi <span class="optional-badge">Opsional</span></label>
+        <div class="resolution-inputs">
+          <div class="res-input-wrap">
+            <input type="number" class="res-input" id="resWidth" placeholder="Lebar (px)" min="1" max="7680" />
+            <span class="res-unit">px</span>
+          </div>
+          <span class="res-cross">×</span>
+          <div class="res-input-wrap">
+            <input type="number" class="res-input" id="resHeight" placeholder="Tinggi (px)" min="1" max="4320" />
+            <span class="res-unit">px</span>
+          </div>
+          <label class="ratio-lock" title="Kunci Rasio Aspek">
+            <input type="checkbox" id="lockRatio" checked />
+            <span class="lock-icon" id="lockIcon">🔒</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Video specific settings -->
+      <div class="setting-group" id="videoGroup" style="display:none">
+        <label class="setting-label">Video Bitrate Target</label>
+        <div class="slider-track">
+          <input type="range" class="slider" id="videoBitrateSlider" min="100" max="5000" value="1500" step="100" />
+          <div class="slider-fill" id="videoBitrateFill" style="width:28%"></div>
+        </div>
+        <div class="slider-labels"><span>100 kbps</span><span id="bitrateLabel">1500 kbps</span><span>5000 kbps</span></div>
+      </div>
+
+      <!-- Audio bitrate -->
+      <div class="setting-group" id="audioGroup" style="display:none">
+        <label class="setting-label">Audio Bitrate
+          <span class="setting-value" id="audioBitrateValue">128 kbps</span>
+        </label>
+        <div class="slider-track">
+          <input type="range" class="slider" id="audioBitrateSlider" min="32" max="320" value="128" step="32" />
+          <div class="slider-fill" id="audioBitrateFill" style="width:32%"></div>
+        </div>
+        <div class="slider-labels"><span>32 kbps</span><span>320 kbps</span></div>
+      </div>
+
+      <button class="btn-convert" id="convertBtn" disabled onclick="startConversion()">
+        <span class="btn-icon">⚡</span>
+        <span id="convertBtnText">Pilih File Terlebih Dahulu</span>
+      </button>
+    </div>
+
+    <!-- FFmpeg Status -->
+    <div class="ffmpeg-status" id="ffmpegStatus" style="display:none">
+      <div class="ffmpeg-loading">
+        <div class="spinner"></div>
+        <span id="ffmpegStatusText">Memuat FFmpeg.wasm (~31MB sekali unduh)…</span>
+      </div>
+    </div>
+
+    <!-- File Queue -->
+    <div class="file-queue" id="fileQueue" style="display:none">
+      <div class="queue-header">
+        <h3 class="queue-title">Antrian File</h3>
+        <div class="queue-actions">
+          <button class="btn-ghost" onclick="clearQueue()">Hapus Semua</button>
+          <button class="btn-ghost btn-add-more" onclick="document.getElementById('fileInput').click()">+ Tambah File</button>
+        </div>
+      </div>
+      <div class="queue-list" id="queueList"></div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Tech Info Section -->
+<section class="tech-info">
+  <div class="tech-grid">
+    <div class="tech-card">
+      <div class="tech-icon">🔧</div>
+      <h4>Canvas API</h4>
+      <p>Resize & re-encode gambar JPG/PNG/WEBP langsung di browser via HTML5 Canvas tanpa library server</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon">⚡</div>
+      <h4>FFmpeg.wasm</h4>
+      <p>Port WebAssembly dari FFmpeg — konversi video & audio profesional langsung di RAM browser Anda</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon">📱</div>
+      <h4>HEIC Support</h4>
+      <p>Membaca foto iPhone format HEIC/HEIF via library heic2any, dikonversi ke JPG/PNG tanpa server</p>
+    </div>
+    <div class="tech-card">
+      <div class="tech-icon">🔒</div>
+      <h4>Zero Upload</h4>
+      <p>File Anda tidak pernah meninggalkan perangkat. Semua proses terjadi di memori browser lokal</p>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>FileForge — 100% Client-Side Processing • Privasi Terjamin • Dibuat dengan HTML5 Canvas, FFmpeg.wasm & WebAPI</p>
+</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
